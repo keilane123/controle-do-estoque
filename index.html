@@ -1,0 +1,1792 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Controle de Estoque · Depósito & Lojas</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<meta name="theme-color" content="#1B2023">
+<meta name="description" content="Controle de retiradas de mercadorias do depósito central para reposição da Matriz e da Filial.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Estoque">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #1B2023;
+    --panel: #232A2E;
+    --panel-raised: #2B3338;
+    --line: #3A4349;
+    --text: #ECE7DE;
+    --muted: #8E9AA0;
+    --amber: #F2A93B;
+    --amber-dim: #7A5B24;
+    --teal: #4FA69E;
+    --teal-dim: #234A46;
+    --danger: #E0654F;
+    --danger-dim: #5A2A22;
+    --ok: #7FAE6A;
+    --radius: 3px;
+  }
+  *{ box-sizing:border-box; }
+  body{
+    margin:0;
+    background: var(--bg);
+    background-image:
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 1px, transparent 1px, transparent 42px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 1px, transparent 1px, transparent 42px);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    padding: 28px 18px 60px;
+  }
+  .wrap{ max-width: 1080px; margin:0 auto; }
+
+  /* Header — cabeçalho estilo painel de galpão */
+  header{
+    display:flex; justify-content:space-between; align-items:flex-end;
+    border-bottom: 3px solid var(--amber);
+    padding-bottom: 16px; margin-bottom: 22px;
+    flex-wrap: wrap; gap: 12px;
+  }
+  .brand-eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 11px; letter-spacing: 3px; text-transform: uppercase;
+    color: var(--amber); margin-bottom: 6px;
+  }
+  h1{
+    font-family:'Oswald', sans-serif; font-weight:700; letter-spacing: 0.5px;
+    font-size: 32px; margin:0; text-transform: uppercase;
+  }
+  .status-pill{
+    font-family:'IBM Plex Mono', monospace; font-size:12px;
+    background: var(--panel-raised); border:1px solid var(--line);
+    padding: 8px 14px; border-radius: var(--radius); color: var(--muted);
+    display:flex; align-items:center; gap:8px;
+  }
+  .dot{ width:7px; height:7px; border-radius:50%; background: var(--ok); box-shadow:0 0 6px var(--ok); }
+
+  /* Painel central de estoque */
+  .section-title{
+    font-family:'Oswald', sans-serif; text-transform:uppercase; letter-spacing:1px;
+    font-size:14px; color:var(--muted); margin: 30px 0 12px; display:flex; align-items:center; gap:10px;
+  }
+  .section-title::after{ content:''; flex:1; height:1px; background: var(--line); }
+
+  .stock-grid{
+    display:grid; grid-template-columns: repeat(auto-fill, minmax(190px,1fr)); gap: 10px;
+  }
+  .stock-card{
+    background: var(--panel); border:1px solid var(--line); border-radius: var(--radius);
+    padding: 12px 14px; position:relative; overflow:hidden;
+  }
+  .stock-card::before{
+    content:''; position:absolute; left:0; top:0; bottom:0; width:4px; background: var(--teal);
+  }
+  .stock-card.low::before{ background: var(--danger); }
+  .stock-card .pname{ font-weight:600; font-size:14px; margin-bottom:6px; }
+  .stock-card .pqty{ font-family:'IBM Plex Mono', monospace; font-size:26px; font-weight:600; }
+  .stock-card .punit{ font-size:11px; color:var(--muted); }
+  .stock-card .tag-low{
+    position:absolute; top:10px; right:10px; font-family:'IBM Plex Mono',monospace;
+    font-size:10px; color: var(--danger); letter-spacing:1px; text-transform:uppercase;
+  }
+
+  /* Tabs de loja */
+  .tabs{ display:flex; gap:8px; margin: 26px 0 0; }
+  .tab-btn{
+    font-family:'Oswald', sans-serif; text-transform:uppercase; letter-spacing:1px;
+    font-size: 14px; padding: 10px 20px; border-radius: var(--radius) var(--radius) 0 0;
+    border: 1px solid var(--line); border-bottom:none; background: var(--panel);
+    color: var(--muted); cursor:pointer; transition: all .15s ease;
+  }
+  .tab-btn.active{ background: var(--panel-raised); color: var(--text); border-color: var(--amber); }
+  .tab-btn:hover:not(.active){ color: var(--text); }
+
+  .loja-panel{
+    background: var(--panel-raised); border:1px solid var(--line); border-top:1px solid var(--amber);
+    border-radius: 0 var(--radius) var(--radius) var(--radius); padding: 22px;
+    display:none;
+  }
+  .loja-panel.active{ display:block; }
+
+  .loja-grid{ display:grid; grid-template-columns: 1.1fr 1.4fr; gap: 26px; }
+  @media (max-width: 780px){ .loja-grid{ grid-template-columns: 1fr; } }
+
+  /* Ficha de saída — elemento assinatura, estilo etiqueta de galpão */
+  .ficha{
+    background: repeating-linear-gradient(135deg, var(--panel) 0px, var(--panel) 10px, #262d31 10px, #262d31 20px);
+    border: 2px dashed var(--amber-dim);
+    border-radius: var(--radius);
+    padding: 18px 18px 20px;
+    position: relative;
+  }
+  .ficha::before, .ficha::after{
+    content:''; position:absolute; width:16px; height:16px; background: var(--bg);
+    border: 2px dashed var(--amber-dim); border-radius:50%;
+    top:50%; transform: translateY(-50%);
+  }
+  .ficha::before{ left:-10px; }
+  .ficha::after{ right:-10px; }
+  .ficha-label{
+    font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:2px;
+    text-transform:uppercase; color: var(--amber); margin-bottom: 14px;
+  }
+  .field{ margin-bottom: 12px; }
+  .field label{
+    display:block; font-size:11px; text-transform:uppercase; letter-spacing:1px;
+    color: var(--muted); margin-bottom: 5px; font-family:'IBM Plex Mono',monospace;
+  }
+  .field select, .field input{
+    width:100%; background: var(--bg); border:1px solid var(--line); color: var(--text);
+    padding: 9px 10px; border-radius: var(--radius); font-family:'Inter',sans-serif; font-size:14px;
+  }
+  .field select:focus, .field input:focus{ outline:2px solid var(--amber); outline-offset:1px; }
+  .field-row{ display:flex; gap:10px; }
+  .field-row .field{ flex:1; }
+  .btn-lancar{
+    width:100%; background: var(--amber); color:#211705; border:none; font-family:'Oswald',sans-serif;
+    text-transform:uppercase; letter-spacing:1px; font-weight:600; font-size:14px;
+    padding: 12px; border-radius: var(--radius); cursor:pointer; margin-top:6px;
+    transition: filter .15s ease;
+  }
+  .btn-lancar:hover{ filter: brightness(1.08); }
+  .btn-lancar:active{ filter: brightness(0.95); }
+  .hint{ font-size:12px; color: var(--muted); margin-top:10px; line-height:1.5; }
+  .feedback{ font-size:12px; margin-top:10px; font-family:'IBM Plex Mono',monospace; min-height:16px; }
+  .feedback.ok{ color: var(--ok); }
+  .feedback.err{ color: var(--danger); }
+
+  /* Estoque da loja + histórico */
+  .loja-stock-list{ display:flex; flex-direction:column; gap:6px; margin-bottom:20px; }
+  .loja-stock-row{
+    display:flex; justify-content:space-between; align-items:center;
+    padding: 8px 12px; background: var(--panel); border-radius: var(--radius); border:1px solid var(--line);
+    font-size: 13px;
+  }
+  .loja-stock-row .qty{ font-family:'IBM Plex Mono',monospace; font-weight:600; }
+
+  table{ width:100%; border-collapse: collapse; font-size:13px; }
+  thead th{
+    text-align:left; font-family:'IBM Plex Mono',monospace; font-size:11px; text-transform:uppercase;
+    letter-spacing:1px; color: var(--muted); border-bottom:1px solid var(--line); padding: 6px 8px;
+  }
+  tbody td{ padding: 8px 8px; border-bottom:1px solid rgba(255,255,255,0.05); }
+  tbody tr:hover{ background: rgba(255,255,255,0.02); }
+  .badge-loja{
+    font-family:'IBM Plex Mono',monospace; font-size:10px; padding:2px 7px; border-radius: 2px;
+    text-transform:uppercase; letter-spacing:0.5px;
+  }
+  .badge-A{ background: var(--amber-dim); color: var(--amber); }
+  .badge-B{ background: var(--teal-dim); color: var(--teal); }
+  .qty-mono{ font-family:'IBM Plex Mono',monospace; }
+
+  .prod-thumb{
+    width:32px; height:32px; border-radius: var(--radius); object-fit:cover;
+    border:1px solid var(--line); background: var(--panel); cursor:pointer; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center; font-size:14px;
+  }
+  .prod-thumb-empty{ color: var(--muted); }
+  .prod-thumb:hover{ border-color: var(--amber); }
+  .prod-name-cell{ display:flex; align-items:center; gap:9px; }
+
+  .btn-remove{
+    background: transparent; border:1px solid var(--danger); color: var(--danger);
+    font-family:'IBM Plex Mono',monospace; text-transform:uppercase; letter-spacing:0.5px;
+    font-size:11px; padding: 5px 10px; border-radius: var(--radius); cursor:pointer;
+    transition: background .15s ease;
+  }
+  .btn-remove:hover{ background: var(--danger-dim); }
+
+  .geral-header{ display:flex; align-items:center; gap:14px; margin-bottom: 14px; }
+  .btn-adjust-toggle{
+    font-family:'Oswald', sans-serif; text-transform:uppercase; letter-spacing:1px;
+    font-size:13px; background: transparent; border:1px solid var(--amber); color: var(--amber);
+    padding: 9px 16px; border-radius: var(--radius); cursor:pointer; white-space:nowrap;
+    transition: background .15s ease;
+  }
+  .btn-adjust-toggle:hover{ background: var(--amber-dim); }
+
+  .adjust-panel{
+    display:none;
+    background: var(--panel); border:1px solid var(--amber-dim); border-left:3px solid var(--amber);
+    border-radius: var(--radius); padding: 16px 18px; margin-bottom: 20px;
+  }
+  .adjust-panel.open{ display:block; }
+  .adjust-panel .field-row{ align-items:flex-end; }
+
+  .empty{ color: var(--muted); font-size:13px; padding: 14px 0; text-align:center; font-style:italic; }
+
+  /* Cadastro rápido de produto */
+  .add-product{
+    margin-top: 30px; background: var(--panel); border:1px solid var(--line); border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  .add-product .field-row{ align-items:flex-end; }
+  .add-product .btn-add{
+    background: transparent; border:1px solid var(--teal); color: var(--teal);
+    font-family:'Oswald',sans-serif; text-transform:uppercase; letter-spacing:1px; font-size:13px;
+    padding: 9px 16px; border-radius: var(--radius); cursor:pointer; white-space:nowrap;
+  }
+  .add-product .btn-add:hover{ background: var(--teal-dim); }
+
+
+  /* Tela de login */
+  .login-screen{
+    min-height: 100vh; display:flex; align-items:center; justify-content:center;
+    padding: 20px;
+  }
+  .login-card{
+    width: 100%; max-width: 380px; background: var(--panel-raised);
+    border: 1px solid var(--line); border-top: 3px solid var(--amber);
+    border-radius: var(--radius); padding: 32px 28px 26px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+  }
+  .login-sub{
+    text-align:center; font-size:12px; color: var(--muted); margin-top:2px;
+    font-family:'IBM Plex Mono', monospace;
+  }
+  .local-mode-warning{
+    background: var(--danger-dim); border:1px solid var(--danger); color: #ffd9d0;
+    font-size:11px; line-height:1.5; text-align:center; padding: 8px 10px;
+    border-radius: var(--radius); margin-top: 12px;
+  }
+  .login-card .field{ margin-bottom: 14px; }
+  .login-card .btn-lancar{ margin-top: 10px; }
+  .login-card .feedback{ text-align:center; }
+  .login-switch{
+    text-align:center; font-size:12px; color: var(--muted); margin-top:16px;
+    font-family:'Inter', sans-serif;
+  }
+  .login-switch a{
+    color: var(--amber); cursor:pointer; text-decoration: underline; text-underline-offset:2px;
+  }
+  .login-switch a:hover{ color: #fff; }
+  .btn-install{
+    width:100%; margin-top:18px; background: transparent; border:1px dashed var(--teal); color: var(--teal);
+    font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:0.5px;
+    padding: 10px; border-radius: var(--radius); cursor:pointer;
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    transition: background .15s ease;
+  }
+  .btn-install:hover{ background: var(--teal-dim); }
+
+  /* Três pontinhos + menu de configurações */
+  .settings-dots{
+    position: fixed; top: 18px; right: 18px; z-index: 50;
+    width: 38px; height: 38px; border-radius: 50%;
+    background: var(--panel-raised); border:1px solid var(--line); color: var(--muted);
+    font-size: 20px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center;
+    transition: all .15s ease;
+  }
+  .settings-dots:hover{ color: var(--amber); border-color: var(--amber); }
+  .settings-menu{
+    display:none; position: fixed; top: 60px; right: 18px; z-index: 50;
+    background: var(--panel-raised); border:1px solid var(--line); border-radius: var(--radius);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.4); overflow:hidden; min-width: 220px;
+  }
+  .settings-menu.open{ display:block; }
+  .settings-menu button{
+    width:100%; text-align:left; background:none; border:none; color: var(--text);
+    font-family:'Inter',sans-serif; font-size:13px; padding: 12px 16px; cursor:pointer;
+  }
+  .settings-menu button:hover{ background: var(--panel); color: var(--amber); }
+
+  .modal-overlay{
+    display:none; position: fixed; inset:0; background: rgba(0,0,0,0.6);
+    z-index: 100; align-items:center; justify-content:center; padding: 20px;
+  }
+  .modal-overlay.open{ display:flex; }
+  .modal-card{
+    position:relative; width:100%; max-width: 480px; max-height: 85vh; overflow-y:auto;
+    background: var(--panel-raised); border:1px solid var(--line); border-top:3px solid var(--amber);
+    border-radius: var(--radius); padding: 28px 24px 24px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+  }
+  .modal-close{
+    position:absolute; top:12px; right:14px; background:none; border:none; color: var(--muted);
+    font-size: 22px; line-height:1; cursor:pointer;
+  }
+  .modal-close:hover{ color: var(--danger); }
+
+  .perm-user-card{
+    background: var(--panel); border:1px solid var(--line); border-radius: var(--radius);
+    padding: 12px 14px; margin-bottom: 10px;
+  }
+  .perm-card-header{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:4px; }
+  .perm-user-card .perm-name{ font-weight:600; font-size:14px; margin-bottom:2px; }
+  .perm-user-card .perm-numero{ font-size:11px; color: var(--muted); font-family:'IBM Plex Mono',monospace; }
+  .perm-card-header .btn-remove{ white-space:nowrap; flex-shrink:0; }
+
+  .danger-zone{
+    margin-top: 22px; padding-top: 16px; border-top: 1px dashed var(--danger-dim);
+  }
+  .btn-danger-zone{
+    width:100%; background: transparent; border:1px solid var(--danger); color: var(--danger);
+    font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:0.3px;
+    padding: 10px; border-radius: var(--radius); cursor:pointer;
+    transition: background .15s ease;
+  }
+  .btn-danger-zone:hover{ background: var(--danger-dim); }
+  .perm-group-label{
+    font-family:'IBM Plex Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:1px;
+    color: var(--amber); margin: 10px 0 6px;
+  }
+  .perm-user-card .perm-group-label:first-of-type{ margin-top: 4px; }
+  .perm-checks{ display:flex; flex-direction:column; gap:7px; margin-bottom: 4px; }
+  .perm-check{ display:flex; align-items:center; gap:8px; font-size:13px; }
+  .perm-check input{ width:16px; height:16px; accent-color: var(--amber); cursor:pointer; }
+  .perm-master-tag{
+    display:inline-block; font-family:'IBM Plex Mono',monospace; font-size:10px; color: var(--amber);
+    border:1px solid var(--amber-dim); border-radius: 2px; padding:1px 6px; margin-left:6px;
+  }
+
+  /* Selo de usuário logado e botão sair */
+  .btn-logout{
+    background: transparent; border:1px solid var(--line); color: var(--muted);
+    font-family:'IBM Plex Mono',monospace; font-size:11px; text-transform:uppercase; letter-spacing:0.5px;
+    padding: 3px 9px; border-radius: var(--radius); cursor:pointer; margin-left:8px;
+    transition: all .15s ease;
+  }
+  .btn-logout:hover{ border-color: var(--danger); color: var(--danger); }
+</style>
+</head>
+<body>
+
+<div class="login-screen" id="login-screen">
+
+  <button class="settings-dots" id="btn-settings-dots" onclick="toggleSettingsMenu()" title="Configurações do app">⋮</button>
+  <div class="settings-menu" id="settings-menu">
+    <button onclick="abrirConfiguracoes()">⚙ Configurações do app</button>
+  </div>
+
+  <div class="modal-overlay" id="settings-modal">
+    <div class="modal-card">
+      <button class="modal-close" onclick="fecharConfiguracoes()">×</button>
+
+      <!-- Portão de autenticação: só o usuário 03 entra -->
+      <div id="settings-auth-view">
+        <div class="ficha-label">Acesso restrito · administrador master</div>
+        <div class="login-sub" style="text-align:left; margin-bottom:16px">Somente o usuário 03 pode abrir as configurações do app.</div>
+        <div class="field">
+          <label>Número do usuário</label>
+          <input id="settings-numero" type="text" inputmode="numeric" placeholder="03" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>Senha</label>
+          <input id="settings-senha" type="password" placeholder="••••••" autocomplete="off">
+        </div>
+        <button class="btn-lancar" onclick="autenticarConfiguracoes()">Entrar</button>
+        <div class="feedback" id="settings-auth-feedback"></div>
+      </div>
+
+      <!-- Painel de permissões (após autenticar como 03) -->
+      <div id="settings-panel-view" style="display:none">
+
+        <div class="ficha-label">Configurações gerais do app</div>
+        <div class="perm-user-card" style="margin-bottom:22px">
+          <label class="perm-check" style="font-size:14px">
+            <input type="checkbox" id="cfg-permitir-todos-aparelhos">
+            Permitir acesso ao app por todos os tipos de aparelhos (computador, celular e tablet)
+          </label>
+          <div class="hint" style="margin-top:8px; margin-bottom:0">
+            Desmarcado, só é possível entrar pelo computador — celular e tablet ficam bloqueados para todos os usuários, exceto o administrador (03), que nunca é bloqueado.
+          </div>
+        </div>
+        <button class="btn-lancar" onclick="salvarConfiguracoesGerais()">Salvar configurações gerais</button>
+        <div class="feedback" id="cfg-gerais-feedback"></div>
+
+        <div class="ficha-label" style="margin-top:26px; border-top:1px dashed var(--line); padding-top:20px;">Cadastrar novo usuário</div>
+        <div class="hint" style="margin-bottom:14px">Somente o usuário 03 pode cadastrar outros usuários no app.</div>
+        <div class="field">
+          <label>Nome</label>
+          <input id="adm-nome" type="text" placeholder="Ex: João da Silva" autocomplete="off">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Número do usuário</label>
+            <input id="adm-numero" type="text" inputmode="numeric" placeholder="Ex: 1003" autocomplete="off">
+          </div>
+          <div class="field">
+            <label>Senha</label>
+            <input id="adm-senha" type="password" placeholder="Mínimo 4 caracteres" autocomplete="off">
+          </div>
+          <div class="field">
+            <label>Confirmar senha</label>
+            <input id="adm-senha-confirma" type="password" placeholder="••••••" autocomplete="off">
+          </div>
+        </div>
+        <button class="btn-lancar" onclick="cadastrarUsuarioAdmin()">Cadastrar usuário</button>
+        <div class="feedback" id="adm-cadastro-feedback"></div>
+
+        <div class="danger-zone" style="border-top:1px dashed var(--line); margin-top:22px; padding-top:16px; border-bottom:1px dashed var(--line); padding-bottom:20px;">
+          <div class="ficha-label">Permissões de cada usuário</div>
+          <div class="hint" style="margin-bottom:14px">Marque o que cada usuário pode fazer no app. O usuário 03 sempre tem acesso total.</div>
+          <div id="settings-users-list"></div>
+          <button class="btn-lancar" onclick="salvarPermissoes()">Salvar permissões</button>
+          <div class="feedback" id="settings-panel-feedback"></div>
+        </div>
+
+        <div class="danger-zone">
+          <div class="perm-group-label" style="color:var(--danger)">Zona de risco</div>
+          <div class="hint" style="margin-bottom:10px">Remove todos os usuários cadastrados de uma vez, deixando apenas o administrador (03) com acesso ao app.</div>
+          <button class="btn-danger-zone" onclick="removerTodosUsuarios()">Remover todos os usuários (manter só o administrador)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="confirm-modal">
+    <div class="modal-card" style="max-width:420px">
+      <button class="modal-close" onclick="fecharConfirmacao()">×</button>
+      <div class="ficha-label" id="confirm-modal-title">Confirmar ação</div>
+      <div class="hint" id="confirm-modal-texto" style="margin-bottom:20px; white-space:pre-line"></div>
+      <div style="display:flex; gap:10px">
+        <button class="btn-lancar" id="confirm-modal-btn-ok" style="background:var(--danger); flex:1">Confirmar</button>
+        <button class="btn-logout" onclick="fecharConfirmacao()" style="flex:1; padding:12px; font-size:13px">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="login-card">
+    <div class="brand-eyebrow" style="text-align:center">Depósito Central → Lojas</div>
+    <h1 style="text-align:center; font-size:26px; margin-bottom:4px">Controle de Estoque</h1>
+    <div id="local-mode-warning" class="local-mode-warning" style="display:none">
+      ⚠ Modo local: os dados não estão sendo salvos nem sincronizados entre aparelhos ainda.
+    </div>
+
+    <!-- Modo: Entrar -->
+
+
+    <div id="login-view">
+      <div class="login-sub">Acesso restrito · informe seu número de usuário</div>
+
+      <div class="field" style="margin-top:22px">
+        <label>Número do usuário</label>
+        <input id="login-numero" type="text" inputmode="numeric" placeholder="Ex: 1001" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Senha</label>
+        <input id="login-senha" type="password" placeholder="••••••" autocomplete="off">
+      </div>
+
+      <button class="btn-lancar" onclick="tentarLogin()">Entrar</button>
+      <div class="feedback" id="login-feedback"></div>
+      <div class="login-switch">Esqueceu a senha? <a onclick="mostrarAlterarSenha()">Altere aqui</a></div>
+      <button id="btn-install-app" class="btn-install" style="display:none" onclick="instalarApp()">⬇ Instalar app no aparelho</button>
+    </div>
+
+    <!-- Modo: Alterar senha -->
+    <div id="changepass-view" style="display:none">
+      <div class="login-sub">Alterar senha</div>
+
+      <div class="field" style="margin-top:22px">
+        <label>Número do usuário</label>
+        <input id="cp-numero" type="text" inputmode="numeric" placeholder="Ex: 1001" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Senha atual</label>
+        <input id="cp-senha-atual" type="password" placeholder="••••••" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Nova senha</label>
+        <input id="cp-senha-nova" type="password" placeholder="Mínimo 4 caracteres" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Confirmar nova senha</label>
+        <input id="cp-senha-confirma" type="password" placeholder="••••••" autocomplete="off">
+      </div>
+
+      <button class="btn-lancar" onclick="alterarSenha()">Alterar senha</button>
+      <div class="feedback" id="changepass-feedback"></div>
+      <div class="login-switch">Já lembrou? <a onclick="mostrarLogin()">Voltar para entrar</a></div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap" id="app-shell" style="display:none">
+
+  <header>
+    <div>
+      <div class="brand-eyebrow">Depósito Central → Lojas</div>
+      <h1>Controle de Estoque</h1>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap">
+      <div class="status-pill"><span class="dot"></span><span id="sync-status">dados sincronizados entre as lojas</span></div>
+      <div class="status-pill" id="user-pill" style="cursor:default">
+        <span id="user-pill-text">—</span>
+        <button class="btn-logout" onclick="abrirAlterarSenhaLogado()">Alterar senha</button>
+        <button class="btn-logout" onclick="logout()">Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="no-access-msg" style="display:none; text-align:center; padding: 60px 20px; color: var(--muted);">
+    <div style="font-family:'Oswald',sans-serif; text-transform:uppercase; letter-spacing:1px; font-size:18px; color: var(--text); margin-bottom:8px;">Nenhum acesso liberado</div>
+    <div style="font-size:13px;">Seu usuário ainda não tem nenhuma aba liberada. Peça ao administrador (usuário 03) para liberar seu acesso nas Configurações do app.</div>
+  </div>
+
+  <div class="add-product" id="add-product-panel">
+    <div class="field-row" style="align-items:flex-end">
+      <div class="field" style="max-width:64px">
+        <label>Foto</label>
+        <div class="prod-thumb prod-thumb-empty" id="new-prod-foto-preview" onclick="document.getElementById('new-prod-foto-input').click()" title="Toque para adicionar uma foto">📷</div>
+        <input type="file" id="new-prod-foto-input" accept="image/*" capture="environment" style="display:none" onchange="aoSelecionarFotoNovoProduto(event)">
+      </div>
+      <div class="field">
+        <label>Nova mercadoria</label>
+        <input id="new-prod-name" type="text" placeholder="Ex: Caixa de parafusos 6mm">
+      </div>
+      <div class="field" style="max-width:110px">
+        <label>Unidade</label>
+        <input id="new-prod-unit" type="text" placeholder="un / cx / kg" value="un">
+      </div>
+      <div class="field" style="max-width:130px">
+        <label>Qtd. inicial no depósito</label>
+        <input id="new-prod-qty" type="number" min="0" value="0">
+      </div>
+      <button class="btn-add" onclick="addProduct()">+ Cadastrar item</button>
+    </div>
+  </div>
+
+  <input type="file" id="edit-foto-input" accept="image/*" capture="environment" style="display:none" onchange="aoSelecionarFotoEdicao(event)">
+
+  <div class="tabs">
+    <button class="tab-btn active" id="tab-btn-Geral" onclick="switchTab('Geral')">Estoque Geral</button>
+    <button class="tab-btn" id="tab-btn-A" onclick="switchTab('A')">Matriz</button>
+    <button class="tab-btn" id="tab-btn-B" onclick="switchTab('B')">Filial</button>
+  </div>
+
+  <div class="loja-panel active" id="panel-Geral">
+    <div class="geral-header">
+      <div class="section-title" style="margin:0; flex:1">Visão consolidada · Depósito + Matriz + Filial</div>
+      <button class="btn-adjust-toggle" id="btn-adjust-toggle" onclick="toggleAdjustPanel()">Ajustar estoque</button>
+    </div>
+
+    <div class="adjust-panel" id="adjust-panel">
+      <div class="ficha-label" style="margin-bottom:12px">Ajuste manual de quantidade</div>
+      <div class="field-row">
+        <div class="field">
+          <label>Mercadoria</label>
+          <select id="adjust-prod" onchange="prefillAdjustQty()"></select>
+        </div>
+        <div class="field" style="max-width:170px">
+          <label>Local</label>
+          <select id="adjust-local" onchange="prefillAdjustQty()">
+            <option value="central">Depósito central</option>
+            <option value="A">Matriz</option>
+            <option value="B">Filial</option>
+          </select>
+        </div>
+        <div class="field" style="max-width:130px">
+          <label>Nova quantidade</label>
+          <input id="adjust-qty" type="number" min="0" value="0">
+        </div>
+        <button class="btn-add" onclick="aplicarAjuste()">Aplicar ajuste</button>
+      </div>
+      <div class="feedback" id="adjust-feedback"></div>
+      <div class="hint">O ajuste substitui a quantidade atual do local escolhido pelo valor informado — use para corrigir contagens de inventário.</div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Mercadoria</th>
+          <th>Depósito central</th>
+          <th>Matriz</th>
+          <th>Filial</th>
+          <th>Total geral</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody id="geral-stock"></tbody>
+    </table>
+    <div class="section-title">Últimas movimentações (todas as lojas)</div>
+    <table>
+      <thead><tr><th>Data</th><th>Loja</th><th>Mercadoria</th><th>Qtd.</th><th>Responsável</th></tr></thead>
+      <tbody id="history-all-geral"></tbody>
+    </table>
+  </div>
+
+  <div class="loja-panel" id="panel-A">
+    <div class="loja-grid">
+      <div>
+        <div class="ficha">
+          <div class="ficha-label">Ficha de retirada · Matriz</div>
+          <div class="field">
+            <label>Mercadoria</label>
+            <select id="prod-select-A"></select>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Quantidade</label>
+              <input id="qty-input-A" type="number" min="1" value="1">
+            </div>
+            <div class="field">
+              <label>Responsável</label>
+              <input id="resp-input-A" type="text" placeholder="Nome">
+            </div>
+          </div>
+          <button class="btn-lancar" onclick="registrarRetirada('A')">Lançar retirada</button>
+          <div class="feedback" id="feedback-A"></div>
+          <div class="hint">Ao lançar, a quantidade sai do depósito central e entra automaticamente no estoque da Matriz.</div>
+        </div>
+      </div>
+      <div>
+        <div class="section-title" style="margin-top:0">Estoque atual · Matriz</div>
+        <div class="loja-stock-list" id="loja-stock-A"></div>
+        <div class="section-title">Histórico de retiradas · Matriz</div>
+        <table>
+          <thead><tr><th>Data</th><th>Mercadoria</th><th>Qtd.</th><th>Responsável</th></tr></thead>
+          <tbody id="history-A"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="loja-panel" id="panel-B">
+    <div class="loja-grid">
+      <div>
+        <div class="ficha">
+          <div class="ficha-label">Ficha de retirada · Filial</div>
+          <div class="field">
+            <label>Mercadoria</label>
+            <select id="prod-select-B"></select>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Quantidade</label>
+              <input id="qty-input-B" type="number" min="1" value="1">
+            </div>
+            <div class="field">
+              <label>Responsável</label>
+              <input id="resp-input-B" type="text" placeholder="Nome">
+            </div>
+          </div>
+          <button class="btn-lancar" onclick="registrarRetirada('B')">Lançar retirada</button>
+          <div class="feedback" id="feedback-B"></div>
+          <div class="hint">Ao lançar, a quantidade sai do depósito central e entra automaticamente no estoque da Filial.</div>
+        </div>
+      </div>
+      <div>
+        <div class="section-title" style="margin-top:0">Estoque atual · Filial</div>
+        <div class="loja-stock-list" id="loja-stock-B"></div>
+        <div class="section-title">Histórico de retiradas · Filial</div>
+        <table>
+          <thead><tr><th>Data</th><th>Mercadoria</th><th>Qtd.</th><th>Responsável</th></tr></thead>
+          <tbody id="history-B"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const LOW_STOCK_THRESHOLD = 5;
+
+// ⚠️ CONFIGURAÇÃO NECESSÁRIA — troque pelas URLs dos seus dois "bins" criados em npoint.io
+// Um bin guarda os usuários, o outro guarda o estoque. Veja instruções no chat.
+const NPOINT_USERS_URL = 'https://api.npoint.io/6cfa526b33ef44a9a795';
+const NPOINT_STOCK_URL = 'https://api.npoint.io/abf05ceb5d186bff506d';
+
+// Enquanto as URLs acima não forem configuradas, o app roda em "modo local":
+// funciona normalmente com os usuários padrão, mas nada fica salvo entre
+// recarregamentos nem sincroniza entre aparelhos diferentes.
+const SYNC_CONFIGURADO = !NPOINT_USERS_URL.startsWith('COLE_AQUI') && !NPOINT_STOCK_URL.startsWith('COLE_AQUI');
+
+async function apiGet(url){
+  // 'cache: no-store' + parâmetro aleatório evitam que o Safari/iOS (ou algum
+  // proxy no meio do caminho) sirva uma resposta antiga guardada em cache.
+  const urlSemCache = url + (url.includes('?') ? '&' : '?') + '_=' + Date.now();
+  const res = await fetch(urlSemCache, { cache: 'no-store' });
+  if(!res.ok) throw new Error('Falha ao ler dados (status ' + res.status + ')');
+  return await res.json();
+}
+
+async function apiSet(url, dados){
+  const res = await fetch(url, {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(dados)
+  });
+  if(!res.ok) throw new Error('Falha ao salvar dados (status ' + res.status + ')');
+}
+
+
+// Usuários padrão, usados apenas na primeira vez que o app roda (antes de
+// qualquer cadastro ser salvo). Depois disso, a lista vive no storage
+// compartilhado e cresce conforme novos usuários se cadastram na tela de login.
+// O usuário de número "03" é o administrador master: só ele pode abrir as
+// Configurações do app e liberar o que cada usuário pode fazer.
+
+// Todas as permissões existentes no app, organizadas por grupo para exibição
+// nas Configurações. Para adicionar uma nova restrição no futuro, basta
+// incluir uma nova entrada aqui com uma chave única.
+const PERMISSOES_DEFS = [
+  { grupo: 'Acesso às abas', itens: [
+      { chave: 'acessarMatriz', label: 'Pode acessar a aba Matriz' },
+      { chave: 'acessarFilial', label: 'Pode acessar a aba Filial' },
+      { chave: 'verEstoqueGeral', label: 'Pode ver a aba Estoque Geral' }
+  ]},
+  { grupo: 'Ações no estoque', itens: [
+      { chave: 'lancarRetiradas', label: 'Pode lançar retiradas para a loja' },
+      { chave: 'cadastrarProdutos', label: 'Pode cadastrar novas mercadorias' },
+      { chave: 'removerProdutos', label: 'Pode remover mercadorias do estoque' },
+      { chave: 'ajustarEstoque', label: 'Pode ajustar quantidades manualmente (correção de inventário)' }
+  ]}
+];
+
+// Valores padrão para usuários comuns recém-cadastrados: acesso básico
+// liberado (ver e lançar retiradas), ações administrativas bloqueadas até
+// o usuário 03 autorizar manualmente.
+const PERMISSOES_PADRAO = {
+  acessarMatriz: true,
+  acessarFilial: true,
+  verEstoqueGeral: true,
+  lancarRetiradas: true,
+  cadastrarProdutos: false,
+  removerProdutos: false,
+  ajustarEstoque: false
+};
+
+let USERS = [
+  { numero: '03', senha: 'master123', nome: 'Administrador Master', permissoes: {} },
+  { numero: '1001', senha: '1234', nome: 'Matriz', permissoes: { ...PERMISSOES_PADRAO } },
+  { numero: '1002', senha: '1234', nome: 'Filial', permissoes: { ...PERMISSOES_PADRAO } }
+];
+
+let usuarioLogado = null;
+
+function isMaster(usuario){
+  return !!usuario && usuario.numero === '03';
+}
+
+function temPermissao(perm){
+  if(!usuarioLogado) return false;
+  if(isMaster(usuarioLogado)) return true;
+  return !!(usuarioLogado.permissoes && usuarioLogado.permissoes[perm]);
+}
+
+function garantirPermissoes(usuario){
+  usuario.permissoes = Object.assign({}, PERMISSOES_PADRAO, usuario.permissoes || {});
+  return usuario;
+}
+
+async function loadUsers(){
+  if(!SYNC_CONFIGURADO){
+    // Modo local: mantém os usuários padrão (03, 1001, 1002) já definidos no código.
+    await migrarUsuariosLegado();
+    return;
+  }
+  try{
+    const loaded = await apiGet(NPOINT_USERS_URL);
+    if(Array.isArray(loaded) && loaded.length > 0){
+      USERS = loaded;
+      USERS.forEach(garantirPermissoes);
+      await migrarUsuariosLegado();
+    } else {
+      await saveUsers();
+    }
+  }catch(e){
+    console.log('Não foi possível carregar os usuários salvos, usando lista padrão.', e);
+  }
+}
+
+// Corrige instalações antigas do app: remove o usuário 9999 (administrador
+// de versões anteriores, substituído pelo usuário master 03) e garante que
+// o 03 sempre exista, mesmo em dados salvos antes dele ter sido criado.
+async function migrarUsuariosLegado(){
+  let alterou = false;
+
+  if(USERS.some(u => u.numero === '9999')){
+    USERS = USERS.filter(u => u.numero !== '9999');
+    alterou = true;
+  }
+
+  if(!USERS.some(u => u.numero === '03')){
+    USERS.push({ numero: '03', senha: 'master123', nome: 'Administrador Master', permissoes: {} });
+    alterou = true;
+  }
+
+  if(alterou) await saveUsers();
+}
+
+async function saveUsers(){
+  if(!SYNC_CONFIGURADO) return;
+  try{
+    await apiSet(NPOINT_USERS_URL, USERS);
+  }catch(e){
+    console.error('Erro ao salvar usuários:', e);
+  }
+}
+
+let state = {
+  produtos: [
+    { id: 'p1', nome: 'Caixa de parafusos 6mm', unidade: 'cx' },
+    { id: 'p2', nome: 'Lâmpada LED 9W', unidade: 'un' },
+    { id: 'p3', nome: 'Sacola plástica reforçada', unidade: 'pct' }
+  ],
+  central: { p1: 40, p2: 60, p3: 25 },
+  lojaA: { p1: 0, p2: 0, p3: 0 },
+  lojaB: { p1: 0, p2: 0, p3: 0 },
+  movimentos: [],
+  configuracoes: {
+    permitirTodosAparelhos: true
+  }
+};
+
+let currentTab = 'Geral';
+
+async function loadState(){
+  if(!SYNC_CONFIGURADO){
+    document.getElementById('sync-status').textContent = 'modo local (dados não são salvos) — configure a sincronização';
+    renderAll();
+    return;
+  }
+  try{
+    const loaded = await apiGet(NPOINT_STOCK_URL);
+    if(loaded && loaded.produtos){
+      state = Object.assign(state, loaded);
+      state.configuracoes = Object.assign({ permitirTodosAparelhos: true }, loaded.configuracoes || {});
+    } else {
+      await saveState();
+    }
+  }catch(e){
+    console.log('Não foi possível carregar o estoque salvo, usando dados padrão.', e);
+    document.getElementById('sync-status').textContent = 'sem conexão com o servidor de dados';
+  }
+  renderAll();
+}
+
+async function saveState(){
+  if(!SYNC_CONFIGURADO){
+    document.getElementById('sync-status').textContent = 'modo local (dados não são salvos) — configure a sincronização';
+    return;
+  }
+  try{
+    await apiSet(NPOINT_STOCK_URL, state);
+    document.getElementById('sync-status').textContent = 'dados sincronizados entre as lojas';
+  }catch(e){
+    console.error('Erro ao salvar dados:', e);
+    document.getElementById('sync-status').textContent = 'sem conexão com o servidor de dados';
+  }
+}
+
+function formatDate(d){
+  const dt = new Date(d);
+  return dt.toLocaleDateString('pt-BR') + ' ' + dt.toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
+}
+
+function renderAll(){
+  renderGeralStock();
+  renderProdutoSelects();
+  renderAdjustSelect();
+  renderLojaStock('A');
+  renderLojaStock('B');
+  renderHistory('A');
+  renderHistory('B');
+  renderHistoryAll();
+}
+
+function fotoOuPlaceholder(produto){
+  if(produto.foto){
+    return `<img src="${produto.foto}" class="prod-thumb" onclick="editarFotoProduto('${produto.id}')" title="Toque para trocar a foto">`;
+  }
+  return `<div class="prod-thumb prod-thumb-empty" onclick="editarFotoProduto('${produto.id}')" title="Toque para adicionar uma foto">📷</div>`;
+}
+
+function renderGeralStock(){
+  const el = document.getElementById('geral-stock');
+  if(state.produtos.length === 0){
+    el.innerHTML = '<tr><td colspan="6" class="empty">Nenhuma mercadoria cadastrada ainda.</td></tr>';
+    return;
+  }
+  el.innerHTML = state.produtos.map(p => {
+    const central = state.central[p.id] ?? 0;
+    const a = state.lojaA[p.id] ?? 0;
+    const b = state.lojaB[p.id] ?? 0;
+    const total = central + a + b;
+    const low = central <= LOW_STOCK_THRESHOLD;
+    return `
+      <tr>
+        <td><div class="prod-name-cell">${fotoOuPlaceholder(p)}<span>${escapeHtml(p.nome)}</span></div></td>
+        <td class="qty-mono" style="${low ? 'color:var(--danger);font-weight:600' : ''}">${central} ${escapeHtml(p.unidade)}${low ? ' ⚠' : ''}</td>
+        <td class="qty-mono">${a} ${escapeHtml(p.unidade)}</td>
+        <td class="qty-mono">${b} ${escapeHtml(p.unidade)}</td>
+        <td class="qty-mono" style="font-weight:600">${total} ${escapeHtml(p.unidade)}</td>
+        <td>${temPermissao('removerProdutos') ? `<button class="btn-remove" onclick="removeProduct('${p.id}')" title="Remover mercadoria do estoque">Remover</button>` : '—'}</td>
+      </tr>`;
+  }).join('');
+}
+
+function renderProdutoSelects(){
+  ['A','B'].forEach(loja => {
+    const sel = document.getElementById('prod-select-' + loja);
+    const prevVal = sel.value;
+    sel.innerHTML = state.produtos.map(p =>
+      `<option value="${p.id}">${escapeHtml(p.nome)} (${(state.central[p.id] ?? 0)} ${escapeHtml(p.unidade)} disponíveis)</option>`
+    ).join('');
+    if(prevVal) sel.value = prevVal;
+  });
+}
+
+function renderAdjustSelect(){
+  const sel = document.getElementById('adjust-prod');
+  const prevVal = sel.value;
+  if(state.produtos.length === 0){
+    sel.innerHTML = '<option value="">Nenhuma mercadoria cadastrada</option>';
+    return;
+  }
+  sel.innerHTML = state.produtos.map(p =>
+    `<option value="${p.id}">${escapeHtml(p.nome)}</option>`
+  ).join('');
+  if(prevVal) sel.value = prevVal;
+}
+
+function renderLojaStock(loja){
+  const el = document.getElementById('loja-stock-' + loja);
+  const stockObj = loja === 'A' ? state.lojaA : state.lojaB;
+  if(state.produtos.length === 0){
+    el.innerHTML = '<div class="empty">Sem mercadorias cadastradas.</div>';
+    return;
+  }
+  el.innerHTML = state.produtos.map(p => {
+    const qty = stockObj[p.id] ?? 0;
+    return `<div class="loja-stock-row"><div class="prod-name-cell">${fotoOuPlaceholder(p)}<span>${escapeHtml(p.nome)}</span></div><span class="qty">${qty} ${escapeHtml(p.unidade)}</span></div>`;
+  }).join('');
+}
+
+function renderHistory(loja){
+  const el = document.getElementById('history-' + loja);
+  const movs = state.movimentos.filter(m => m.loja === loja).slice().reverse();
+  if(movs.length === 0){
+    el.innerHTML = '<tr><td colspan="4" class="empty">Nenhuma retirada lançada ainda.</td></tr>';
+    return;
+  }
+  el.innerHTML = movs.map(m => `
+    <tr>
+      <td>${formatDate(m.data)}</td>
+      <td>${escapeHtml(m.produtoNome)}</td>
+      <td class="qty-mono">${m.quantidade} ${escapeHtml(m.unidade)}</td>
+      <td>${escapeHtml(m.responsavel || '—')}</td>
+    </tr>`).join('');
+}
+
+function renderHistoryAll(){
+  const el = document.getElementById('history-all-geral');
+  const movs = state.movimentos.slice().reverse().slice(0, 25);
+  if(movs.length === 0){
+    el.innerHTML = '<tr><td colspan="5" class="empty">Nenhuma movimentação registrada ainda.</td></tr>';
+    return;
+  }
+  el.innerHTML = movs.map(m => `
+    <tr>
+      <td>${formatDate(m.data)}</td>
+      <td><span class="badge-loja badge-${m.loja}">${m.loja === 'A' ? 'Matriz' : 'Filial'}</span></td>
+      <td>${escapeHtml(m.produtoNome)}</td>
+      <td class="qty-mono">${m.quantidade} ${escapeHtml(m.unidade)}</td>
+      <td>${escapeHtml(m.responsavel || '—')}</td>
+    </tr>`).join('');
+}
+
+function escapeHtml(str){
+  const d = document.createElement('div');
+  d.textContent = str ?? '';
+  return d.innerHTML;
+}
+
+function switchTab(loja){
+  currentTab = loja;
+  ['Geral','A','B'].forEach(t => {
+    document.getElementById('tab-btn-' + t).classList.toggle('active', t === loja);
+    document.getElementById('panel-' + t).classList.toggle('active', t === loja);
+  });
+}
+
+async function registrarRetirada(loja){
+  if(!temPermissao('lancarRetiradas')){
+    alert('Você não tem permissão para lançar retiradas. Peça ao administrador (usuário 03) para liberar essa opção nas Configurações do app.');
+    return;
+  }
+  const sel = document.getElementById('prod-select-' + loja);
+  const qtyInput = document.getElementById('qty-input-' + loja);
+  const respInput = document.getElementById('resp-input-' + loja);
+  const feedbackEl = document.getElementById('feedback-' + loja);
+
+  const prodId = sel.value;
+  const qty = parseInt(qtyInput.value, 10);
+  const responsavel = respInput.value.trim();
+
+  feedbackEl.textContent = '';
+  feedbackEl.className = 'feedback';
+
+  if(!prodId){
+    feedbackEl.textContent = 'Cadastre uma mercadoria antes de lançar uma retirada.';
+    feedbackEl.classList.add('err');
+    return;
+  }
+  if(!qty || qty <= 0){
+    feedbackEl.textContent = 'Informe uma quantidade válida.';
+    feedbackEl.classList.add('err');
+    return;
+  }
+  const disponivel = state.central[prodId] ?? 0;
+  if(qty > disponivel){
+    feedbackEl.textContent = `Estoque insuficiente no depósito (disponível: ${disponivel}).`;
+    feedbackEl.classList.add('err');
+    return;
+  }
+
+  const produto = state.produtos.find(p => p.id === prodId);
+
+  state.central[prodId] = disponivel - qty;
+  const lojaKey = loja === 'A' ? 'lojaA' : 'lojaB';
+  state[lojaKey][prodId] = (state[lojaKey][prodId] ?? 0) + qty;
+
+  state.movimentos.push({
+    id: 'm' + Date.now(),
+    loja: loja,
+    produtoId: prodId,
+    produtoNome: produto.nome,
+    unidade: produto.unidade,
+    quantidade: qty,
+    responsavel: responsavel,
+    data: new Date().toISOString()
+  });
+
+  document.getElementById('sync-status').textContent = 'salvando...';
+  await saveState();
+  document.getElementById('sync-status').textContent = 'dados sincronizados entre as lojas';
+
+  const nomeLoja = loja === 'A' ? 'Matriz' : 'Filial';
+  feedbackEl.textContent = `Retirada de ${qty} ${produto.unidade} de "${produto.nome}" registrada para a ${nomeLoja}.`;
+  feedbackEl.classList.add('ok');
+
+  qtyInput.value = 1;
+  respInput.value = '';
+
+  renderAll();
+}
+
+let fotoNovoProdutoDataUrl = null;
+
+// Redimensiona/comprime a imagem no próprio navegador antes de salvar, para
+// não deixar o arquivo de dados pesado demais (fica tudo salvo como texto).
+function redimensionarImagem(file, tamanhoMax = 160, qualidade = 0.7){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        let { width, height } = img;
+        if(width > height){
+          if(width > tamanhoMax){ height = Math.round(height * (tamanhoMax / width)); width = tamanhoMax; }
+        } else {
+          if(height > tamanhoMax){ width = Math.round(width * (tamanhoMax / height)); height = tamanhoMax; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', qualidade));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function aoSelecionarFotoNovoProduto(event){
+  const file = event.target.files[0];
+  if(!file) return;
+  fotoNovoProdutoDataUrl = await redimensionarImagem(file);
+  const preview = document.getElementById('new-prod-foto-preview');
+  preview.innerHTML = '';
+  preview.classList.remove('prod-thumb-empty');
+  preview.style.backgroundImage = `url('${fotoNovoProdutoDataUrl}')`;
+  preview.style.backgroundSize = 'cover';
+  preview.style.backgroundPosition = 'center';
+}
+
+function editarFotoProduto(id){
+  fotoEditandoId = id;
+  document.getElementById('edit-foto-input').click();
+}
+
+let fotoEditandoId = null;
+
+async function aoSelecionarFotoEdicao(event){
+  const file = event.target.files[0];
+  event.target.value = '';
+  if(!file || !fotoEditandoId) return;
+
+  const dataUrl = await redimensionarImagem(file);
+  const produto = state.produtos.find(p => p.id === fotoEditandoId);
+  fotoEditandoId = null;
+  if(!produto) return;
+
+  produto.foto = dataUrl;
+  await saveState();
+  renderAll();
+}
+
+async function addProduct(){
+  if(!temPermissao('cadastrarProdutos')){
+    alert('Você não tem permissão para cadastrar mercadorias. Peça ao administrador (usuário 03) para liberar essa opção nas Configurações do app.');
+    return;
+  }
+  const nameInput = document.getElementById('new-prod-name');
+  const unitInput = document.getElementById('new-prod-unit');
+  const qtyInput = document.getElementById('new-prod-qty');
+
+  const nome = nameInput.value.trim();
+  const unidade = unitInput.value.trim() || 'un';
+  const qtyInicial = parseInt(qtyInput.value, 10) || 0;
+
+  if(!nome){
+    nameInput.focus();
+    return;
+  }
+
+  const id = 'p' + Date.now();
+  state.produtos.push({ id, nome, unidade, foto: fotoNovoProdutoDataUrl });
+  state.central[id] = qtyInicial;
+  state.lojaA[id] = 0;
+  state.lojaB[id] = 0;
+
+  await saveState();
+  renderAll();
+
+  nameInput.value = '';
+  unitInput.value = 'un';
+  qtyInput.value = 0;
+  fotoNovoProdutoDataUrl = null;
+  const preview = document.getElementById('new-prod-foto-preview');
+  preview.innerHTML = '📷';
+  preview.classList.add('prod-thumb-empty');
+  preview.style.backgroundImage = '';
+}
+
+async function removeProduct(id){
+  if(!temPermissao('removerProdutos')){
+    alert('Você não tem permissão para remover mercadorias. Peça ao administrador (usuário 03) para liberar essa opção nas Configurações do app.');
+    return;
+  }
+  const produto = state.produtos.find(p => p.id === id);
+  if(!produto) return;
+
+  abrirConfirmacao(
+    'Remover mercadoria',
+    `Remover "${produto.nome}" do estoque?\n\nIsso apaga o item do depósito central e das lojas (Matriz e Filial). O histórico de retiradas já lançado é mantido.`,
+    async () => {
+      state.produtos = state.produtos.filter(p => p.id !== id);
+      delete state.central[id];
+      delete state.lojaA[id];
+      delete state.lojaB[id];
+
+      await saveState();
+      renderAll();
+    }
+  );
+}
+
+function aplicarPermissoesUI(){
+  const podeCadastrar = temPermissao('cadastrarProdutos');
+  const podeAjustar = temPermissao('ajustarEstoque');
+  const podeLancar = temPermissao('lancarRetiradas');
+  const podeGeral = temPermissao('verEstoqueGeral');
+  const podeMatriz = temPermissao('acessarMatriz');
+  const podeFilial = temPermissao('acessarFilial');
+
+  const painelCadastro = document.getElementById('add-product-panel');
+  if(painelCadastro) painelCadastro.style.display = podeCadastrar ? 'block' : 'none';
+
+  const btnAjustar = document.getElementById('btn-adjust-toggle');
+  if(btnAjustar){
+    btnAjustar.style.display = podeAjustar ? 'inline-flex' : 'none';
+    if(!podeAjustar) document.getElementById('adjust-panel').classList.remove('open');
+  }
+
+  ['A','B'].forEach(loja => {
+    const btn = document.querySelector(`#panel-${loja} .btn-lancar`);
+    const hint = document.querySelector(`#panel-${loja} .hint`);
+    if(btn){
+      btn.disabled = !podeLancar;
+      btn.style.opacity = podeLancar ? '1' : '0.5';
+      btn.style.cursor = podeLancar ? 'pointer' : 'not-allowed';
+    }
+    if(hint && !podeLancar){
+      hint.textContent = 'Você não tem permissão para lançar retiradas. Peça ao administrador (usuário 03) para liberar essa opção.';
+    }
+  });
+
+  // Controle de acesso às abas
+  const abas = [
+    { id: 'Geral', pode: podeGeral },
+    { id: 'A', pode: podeMatriz },
+    { id: 'B', pode: podeFilial }
+  ];
+  abas.forEach(aba => {
+    const btn = document.getElementById('tab-btn-' + aba.id);
+    if(btn) btn.style.display = aba.pode ? 'inline-block' : 'none';
+  });
+
+  const semNenhumAcesso = abas.every(aba => !aba.pode);
+  const avisoEl = document.getElementById('no-access-msg');
+
+  if(semNenhumAcesso){
+    if(avisoEl) avisoEl.style.display = 'block';
+    document.querySelectorAll('.tabs, .loja-panel').forEach(el => el.style.display = 'none');
+    return;
+  }
+  if(avisoEl) avisoEl.style.display = 'none';
+  document.querySelector('.tabs').style.display = 'flex';
+
+  const abaAtualValida = abas.find(a => a.id === currentTab && a.pode);
+  if(!abaAtualValida){
+    const primeiraValida = abas.find(a => a.pode);
+    if(primeiraValida) switchTab(primeiraValida.id);
+  } else {
+    switchTab(currentTab);
+  }
+}
+
+function toggleAdjustPanel(){
+  const panel = document.getElementById('adjust-panel');
+  const opening = !panel.classList.contains('open');
+  panel.classList.toggle('open', opening);
+  if(opening) prefillAdjustQty();
+}
+
+function getLocalStock(local, prodId){
+  if(local === 'central') return state.central[prodId] ?? 0;
+  if(local === 'A') return state.lojaA[prodId] ?? 0;
+  if(local === 'B') return state.lojaB[prodId] ?? 0;
+  return 0;
+}
+
+function nomeLocal(local){
+  return local === 'central' ? 'Depósito central' : (local === 'A' ? 'Matriz' : 'Filial');
+}
+
+function prefillAdjustQty(){
+  const prodId = document.getElementById('adjust-prod').value;
+  const local = document.getElementById('adjust-local').value;
+  const qtyInput = document.getElementById('adjust-qty');
+  if(!prodId){ qtyInput.value = 0; return; }
+  qtyInput.value = getLocalStock(local, prodId);
+}
+
+async function aplicarAjuste(){
+  if(!temPermissao('ajustarEstoque')){
+    alert('Você não tem permissão para ajustar o estoque. Peça ao administrador (usuário 03) para liberar essa opção nas Configurações do app.');
+    return;
+  }
+  const prodId = document.getElementById('adjust-prod').value;
+  const local = document.getElementById('adjust-local').value;
+  const qtyInput = document.getElementById('adjust-qty');
+  const feedbackEl = document.getElementById('adjust-feedback');
+
+  feedbackEl.textContent = '';
+  feedbackEl.className = 'feedback';
+
+  if(!prodId){
+    feedbackEl.textContent = 'Cadastre uma mercadoria antes de ajustar o estoque.';
+    feedbackEl.classList.add('err');
+    return;
+  }
+  const novaQty = parseInt(qtyInput.value, 10);
+  if(isNaN(novaQty) || novaQty < 0){
+    feedbackEl.textContent = 'Informe uma quantidade válida (0 ou mais).';
+    feedbackEl.classList.add('err');
+    return;
+  }
+
+  const produto = state.produtos.find(p => p.id === prodId);
+  const localKey = local === 'central' ? 'central' : (local === 'A' ? 'lojaA' : 'lojaB');
+  const anterior = state[localKey][prodId] ?? 0;
+  state[localKey][prodId] = novaQty;
+
+  await saveState();
+  renderAll();
+
+  feedbackEl.textContent = `Estoque de "${produto.nome}" em ${nomeLocal(local)} ajustado de ${anterior} para ${novaQty}.`;
+  feedbackEl.classList.add('ok');
+}
+
+function abrirConfirmacao(titulo, texto, aoConfirmar){
+  document.getElementById('confirm-modal-title').textContent = titulo;
+  document.getElementById('confirm-modal-texto').textContent = texto;
+  const btnOk = document.getElementById('confirm-modal-btn-ok');
+  const novoBtn = btnOk.cloneNode(true);
+  btnOk.parentNode.replaceChild(novoBtn, btnOk);
+  novoBtn.addEventListener('click', () => {
+    fecharConfirmacao();
+    aoConfirmar();
+  });
+  document.getElementById('confirm-modal').classList.add('open');
+}
+
+function fecharConfirmacao(){
+  document.getElementById('confirm-modal').classList.remove('open');
+}
+
+function toggleSettingsMenu(){
+  document.getElementById('settings-menu').classList.toggle('open');
+}
+document.addEventListener('click', (e) => {
+  const menu = document.getElementById('settings-menu');
+  const btn = document.getElementById('btn-settings-dots');
+  if(menu && !menu.contains(e.target) && e.target !== btn){
+    menu.classList.remove('open');
+  }
+});
+
+function abrirConfiguracoes(){
+  document.getElementById('settings-menu').classList.remove('open');
+  document.getElementById('settings-auth-view').style.display = 'block';
+  document.getElementById('settings-panel-view').style.display = 'none';
+  document.getElementById('settings-auth-feedback').textContent = '';
+  document.getElementById('settings-numero').value = '';
+  document.getElementById('settings-senha').value = '';
+  document.getElementById('settings-modal').classList.add('open');
+  document.getElementById('settings-numero').focus();
+}
+
+function fecharConfiguracoes(){
+  document.getElementById('settings-modal').classList.remove('open');
+}
+
+function autenticarConfiguracoes(){
+  const numero = document.getElementById('settings-numero').value.trim();
+  const senha = document.getElementById('settings-senha').value;
+  const feedbackEl = document.getElementById('settings-auth-feedback');
+  feedbackEl.textContent = '';
+  feedbackEl.className = 'feedback';
+
+  const usuario = encontrarUsuario(numero, senha);
+  if(!usuario || !isMaster(usuario)){
+    feedbackEl.textContent = 'Acesso negado. Somente o usuário 03 pode entrar aqui.';
+    feedbackEl.classList.add('err');
+    return;
+  }
+
+  document.getElementById('settings-auth-view').style.display = 'none';
+  document.getElementById('settings-panel-view').style.display = 'block';
+  document.getElementById('cfg-permitir-todos-aparelhos').checked = !!(state.configuracoes && state.configuracoes.permitirTodosAparelhos);
+  renderSettingsUsersList();
+}
+
+async function salvarConfiguracoesGerais(){
+  const checkbox = document.getElementById('cfg-permitir-todos-aparelhos');
+  const feedbackEl = document.getElementById('cfg-gerais-feedback');
+
+  if(!state.configuracoes) state.configuracoes = { permitirTodosAparelhos: true };
+  state.configuracoes.permitirTodosAparelhos = checkbox.checked;
+
+  await saveState();
+
+  feedbackEl.textContent = checkbox.checked
+    ? 'Salvo! Todos os aparelhos (computador, celular e tablet) podem acessar o app.'
+    : 'Salvo! Só computador pode acessar agora (o administrador 03 continua liberado em qualquer aparelho).';
+  feedbackEl.className = 'feedback ok';
+}
+
+function renderSettingsUsersList(){
+  const el = document.getElementById('settings-users-list');
+  const outros = USERS.filter(u => !isMaster(u));
+
+  if(outros.length === 0){
+    el.innerHTML = '<div class="empty">Nenhum outro usuário cadastrado ainda.</div>';
+    return;
+  }
+
+  el.innerHTML = outros.map(u => {
+    garantirPermissoes(u);
+    const p = u.permissoes;
+    const grupos = PERMISSOES_DEFS.map(grupo => `
+      <div class="perm-group-label">${escapeHtml(grupo.grupo)}</div>
+      <div class="perm-checks">
+        ${grupo.itens.map(item => `
+          <label class="perm-check"><input type="checkbox" data-perm="${item.chave}" ${p[item.chave] ? 'checked' : ''}> ${escapeHtml(item.label)}</label>
+        `).join('')}
+      </div>`).join('');
+
+    return `
+      <div class="perm-user-card" data-numero="${escapeHtml(u.numero)}">
+        <div class="perm-card-header">
+          <div>
+            <div class="perm-name">${escapeHtml(u.nome)}</div>
+            <div class="perm-numero">Usuário nº ${escapeHtml(u.numero)}</div>
+          </div>
+          <button class="btn-remove" onclick="removerUsuario('${escapeHtml(u.numero)}')" title="Remover usuário do app">Remover usuário</button>
+        </div>
+        ${grupos}
+      </div>`;
+  }).join('') + `
+    <div class="perm-user-card" style="opacity:0.6">
+      <div class="perm-name">Administrador Master <span class="perm-master-tag">Nº 03</span></div>
+      <div class="perm-numero">Acesso total sempre liberado, não editável.</div>
+    </div>`;
+}
+
+async function salvarPermissoes(){
+  const cards = document.querySelectorAll('#settings-users-list .perm-user-card[data-numero]');
+  cards.forEach(card => {
+    const numero = card.getAttribute('data-numero');
+    const usuario = USERS.find(u => u.numero === numero);
+    if(!usuario) return;
+    garantirPermissoes(usuario);
+    card.querySelectorAll('input[type="checkbox"]').forEach(input => {
+      usuario.permissoes[input.getAttribute('data-perm')] = input.checked;
+    });
+  });
+
+  await saveUsers();
+
+  const feedbackEl = document.getElementById('settings-panel-feedback');
+  feedbackEl.textContent = 'Permissões salvas com sucesso.';
+  feedbackEl.className = 'feedback ok';
+}
+
+async function removerUsuario(numero){
+  if(numero === '03'){
+    alert('O usuário 03 é o administrador master e não pode ser removido.');
+    return;
+  }
+
+  const usuario = USERS.find(u => u.numero === numero);
+  if(!usuario) return;
+
+  abrirConfirmacao(
+    'Remover usuário',
+    `Remover o usuário "${usuario.nome}" (nº ${usuario.numero})?\n\nEssa pessoa não vai mais conseguir fazer login no app. Essa ação não pode ser desfeita.`,
+    async () => {
+      USERS = USERS.filter(u => u.numero !== numero);
+      await saveUsers();
+
+      // Se a pessoa removida estava logada em outro aparelho, ela é
+      // desconectada assim que a lista de usuários for recarregada.
+      if(usuarioLogado && usuarioLogado.numero === numero){
+        logout();
+      }
+
+      renderSettingsUsersList();
+
+      const feedbackEl = document.getElementById('settings-panel-feedback');
+      feedbackEl.textContent = `Usuário "${usuario.nome}" removido. Só o administrador (03) continua com acesso garantido.`;
+      feedbackEl.className = 'feedback ok';
+    }
+  );
+}
+
+async function removerTodosUsuarios(){
+  const outros = USERS.filter(u => !isMaster(u));
+  if(outros.length === 0){
+    alert('Já não existe nenhum outro usuário cadastrado além do administrador.');
+    return;
+  }
+
+  abrirConfirmacao(
+    'Remover todos os usuários',
+    `Remover TODOS os ${outros.length} usuário(s) cadastrados?\n\nSó o administrador (usuário 03) vai continuar com acesso ao app. Todo mundo mais precisará ser cadastrado de novo. Essa ação não pode ser desfeita.`,
+    async () => {
+      const numerosRemovidos = outros.map(u => u.numero);
+      USERS = USERS.filter(u => isMaster(u));
+      await saveUsers();
+
+      if(usuarioLogado && numerosRemovidos.includes(usuarioLogado.numero)){
+        logout();
+      }
+
+      renderSettingsUsersList();
+
+      const feedbackEl = document.getElementById('settings-panel-feedback');
+      feedbackEl.textContent = 'Todos os usuários foram removidos. Só o administrador (03) tem acesso agora.';
+      feedbackEl.className = 'feedback ok';
+    }
+  );
+}
+
+function mostrarLogin(){
+  document.getElementById('changepass-view').style.display = 'none';
+  document.getElementById('login-view').style.display = 'block';
+  document.getElementById('changepass-feedback').textContent = '';
+  document.getElementById('login-numero').focus();
+}
+
+function mostrarAlterarSenha(){
+  document.getElementById('login-view').style.display = 'none';
+  document.getElementById('changepass-view').style.display = 'block';
+  document.getElementById('login-feedback').textContent = '';
+  document.getElementById('cp-numero').focus();
+}
+
+function abrirAlterarSenhaLogado(){
+  const numeroAtual = usuarioLogado ? usuarioLogado.numero : '';
+  document.getElementById('app-shell').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+  mostrarAlterarSenha();
+  document.getElementById('cp-numero').value = numeroAtual;
+  document.getElementById('cp-senha-atual').focus();
+}
+
+async function alterarSenha(){
+  const numeroInput = document.getElementById('cp-numero');
+  const atualInput = document.getElementById('cp-senha-atual');
+  const novaInput = document.getElementById('cp-senha-nova');
+  const confirmaInput = document.getElementById('cp-senha-confirma');
+  const feedbackEl = document.getElementById('changepass-feedback');
+
+  const numero = numeroInput.value.trim();
+  const atual = atualInput.value;
+  const nova = novaInput.value;
+  const confirma = confirmaInput.value;
+
+  feedbackEl.textContent = '';
+  feedbackEl.className = 'feedback';
+
+  if(!numero || !atual || !nova || !confirma){
+    feedbackEl.textContent = 'Preencha todos os campos.';
+    feedbackEl.classList.add('err');
+    return;
+  }
+
+  const usuario = USERS.find(u => normalizarNumero(u.numero) === normalizarNumero(numero));
+  if(!usuario || usuario.senha !== atual){
+    feedbackEl.textContent = 'Número ou senha atual incorretos.';
+    feedbackEl.classList.add('err');
+    return;
+  }
+  if(nova.length < 4){
+    feedbackEl.textContent = 'A nova senha deve ter no mínimo 4 caracteres.';
+    feedbackEl.classList.add('err');
+    return;
+  }
+  if(nova !== confirma){
+    feedbackEl.textContent = 'As senhas não coincidem.';
+    feedbackEl.classList.add('err');
+    return;
+  }
+
+  usuario.senha = nova;
+  await saveUsers();
+
+  feedbackEl.textContent = 'Senha alterada com sucesso! Faça login novamente.';
+  feedbackEl.classList.add('ok');
+
+  atualInput.value = '';
+  novaInput.value = '';
+  confirmaInput.value = '';
+  usuarioLogado = null;
+
+  setTimeout(() => {
+    document.getElementById('login-numero').value = numero;
+    mostrarLogin();
+  }, 1200);
+}
+
+async function cadastrarUsuarioAdmin(){
+  const nomeInput = document.getElementById('adm-nome');
+  const numeroInput = document.getElementById('adm-numero');
+  const senhaInput = document.getElementById('adm-senha');
+  const confirmaInput = document.getElementById('adm-senha-confirma');
+  const feedbackEl = document.getElementById('adm-cadastro-feedback');
+
+  const nome = nomeInput.value.trim();
+  const numero = numeroInput.value.trim();
+  const senha = senhaInput.value;
+  const confirma = confirmaInput.value;
+
+  feedbackEl.textContent = '';
+  feedbackEl.className = 'feedback';
+
+  if(!nome || !numero || !senha || !confirma){
+    feedbackEl.textContent = 'Preencha todos os campos.';
+    feedbackEl.classList.add('err');
+    return;
+  }
+  if(senha.length < 4){
+    feedbackEl.textContent = 'A senha deve ter no mínimo 4 caracteres.';
+    feedbackEl.classList.add('err');
+    return;
+  }
+  if(senha !== confirma){
+    feedbackEl.textContent = 'As senhas não coincidem.';
+    feedbackEl.classList.add('err');
+    return;
+  }
+  if(numero === '03'){
+    feedbackEl.textContent = 'Esse número é reservado ao administrador master.';
+    feedbackEl.classList.add('err');
+    return;
+  }
+  if(USERS.some(u => u.numero === numero)){
+    feedbackEl.textContent = 'Já existe um usuário cadastrado com esse número.';
+    feedbackEl.classList.add('err');
+    return;
+  }
+
+  USERS.push({
+    numero, senha, nome,
+    permissoes: { ...PERMISSOES_PADRAO }
+  });
+  await saveUsers();
+
+  feedbackEl.textContent = `Usuário "${nome}" (nº ${numero}) cadastrado com sucesso.`;
+  feedbackEl.classList.add('ok');
+
+  nomeInput.value = '';
+  numeroInput.value = '';
+  senhaInput.value = '';
+  confirmaInput.value = '';
+
+  renderSettingsUsersList();
+}
+
+// Compara números de usuário ignorando zeros à esquerda, para que digitar
+// "3" funcione igual a "03" (comum quando o teclado numérico do celular
+// remove o zero inicial automaticamente).
+// Detecta se o aparelho atual é celular/tablet e verifica se a configuração
+// "permitir acesso por todos os tipos de aparelhos" está liberada.
+function dispositivoPermitido(){
+  if(state.configuracoes && state.configuracoes.permitirTodosAparelhos === false){
+    const isMobileOuTablet = /Mobi|Android|iPhone|iPad|iPod|Tablet/i.test(navigator.userAgent);
+    return !isMobileOuTablet;
+  }
+  return true;
+}
+
+function normalizarNumero(n){
+  return String(n || '').trim().replace(/^0+(?=\d)/, '');
+}
+
+function encontrarUsuario(numero, senha){
+  const alvo = normalizarNumero(numero);
+  return USERS.find(u => normalizarNumero(u.numero) === alvo && u.senha === senha);
+}
+
+function tentarLogin(){
+  const numeroInput = document.getElementById('login-numero');
+  const senhaInput = document.getElementById('login-senha');
+  const feedbackEl = document.getElementById('login-feedback');
+
+  const numero = numeroInput.value.trim();
+  const senha = senhaInput.value;
+
+  feedbackEl.textContent = '';
+  feedbackEl.className = 'feedback';
+
+  if(!numero || !senha){
+    feedbackEl.textContent = 'Informe o número do usuário e a senha.';
+    feedbackEl.classList.add('err');
+    return;
+  }
+
+  const usuario = encontrarUsuario(numero, senha);
+  if(!usuario){
+    feedbackEl.textContent = 'Número ou senha inválidos.';
+    feedbackEl.classList.add('err');
+    senhaInput.value = '';
+    return;
+  }
+
+  if(!isMaster(usuario) && !dispositivoPermitido()){
+    feedbackEl.textContent = 'Acesso liberado somente por computador no momento. Peça ao administrador (usuário 03) para liberar celular/tablet nas Configurações.';
+    feedbackEl.classList.add('err');
+    return;
+  }
+
+  usuarioLogado = usuario;
+  garantirPermissoes(usuario);
+  document.getElementById('user-pill-text').textContent = `Usuário: ${usuario.nome} (${usuario.numero})`;
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app-shell').style.display = 'block';
+
+  numeroInput.value = '';
+  senhaInput.value = '';
+
+  aplicarPermissoesUI();
+  loadState();
+}
+
+function logout(){
+  usuarioLogado = null;
+  document.getElementById('app-shell').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('login-feedback').textContent = '';
+  document.getElementById('login-numero').focus();
+}
+
+document.getElementById('login-senha').addEventListener('keydown', (e) => {
+  if(e.key === 'Enter') tentarLogin();
+});
+document.getElementById('login-numero').addEventListener('keydown', (e) => {
+  if(e.key === 'Enter') document.getElementById('login-senha').focus();
+});
+document.getElementById('adm-senha-confirma').addEventListener('keydown', (e) => {
+  if(e.key === 'Enter') cadastrarUsuarioAdmin();
+});
+
+// Recuperação de emergência: se o administrador (03) perder a senha e
+// ficar sem acesso, abrir o app com ?resetadmin=liberar03 na URL redefine
+// a senha do 03 de volta para o padrão "master123".
+async function verificarResetMaster(){
+  const params = new URLSearchParams(window.location.search);
+  if(params.get('resetadmin') !== 'liberar03') return;
+
+  let master = USERS.find(u => u.numero === '03');
+  if(master){
+    master.senha = 'master123';
+  } else {
+    USERS.push({ numero: '03', senha: 'master123', nome: 'Administrador Master', permissoes: {} });
+  }
+  await saveUsers();
+  alert('Senha do administrador (usuário 03) redefinida para: master123\n\nFaça login e troque a senha em seguida, em "Esqueceu a senha? Altere aqui".');
+}
+
+if(!SYNC_CONFIGURADO){
+  const aviso = document.getElementById('local-mode-warning');
+  if(aviso) aviso.style.display = 'block';
+}
+
+loadUsers().then(verificarResetMaster);
+loadState();
+
+// Registro do service worker (permite instalar o app e usar offline)
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch((e) => console.log('Service worker não registrado:', e));
+  });
+}
+
+// Botão "Instalar app" — aparece quando o navegador permite instalação (Android/desktop Chrome/Edge)
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const btn = document.getElementById('btn-install-app');
+  if(btn) btn.style.display = 'inline-flex';
+});
+
+async function instalarApp(){
+  if(!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  document.getElementById('btn-install-app').style.display = 'none';
+}
+</script>
+</body>
+</html>
